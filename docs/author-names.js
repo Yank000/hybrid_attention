@@ -9,3 +9,12 @@ const authorName = (() => {
   const byLogin = new Map(Object.entries(names).map(([login, name]) => [login.toLowerCase(), name.trim()]));
   return login => byLogin.get(login.toLowerCase()) || login;
 })();
+
+// 仅覆盖网站署名。键的格式为“小写仓库名#Issue 编号”。
+const creditedAuthors = new Map([
+  ['yank000/hybrid_attention#2', 'hoyoueee'], // vLLM SWA cache
+]);
+
+function creditedLogin(page, repository) {
+  return creditedAuthors.get(`${repository.toLowerCase()}#${page.id}`) ?? page.author;
+}

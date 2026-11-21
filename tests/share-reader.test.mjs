@@ -6,24 +6,23 @@ import vm from 'node:vm';
 const source = await readFile(new URL('../docs/share.js', import.meta.url), 'utf8');
 const authorNames = await readFile(new URL('../docs/author-names.js', import.meta.url), 'utf8');
 
-async function openReader(fileType, replacementId) {
+async function openReader(fileType, replacementId, { id = 4, repository = 'owner/project', namesSource = namesFixture } = {}) {
   const nodes = new Map();
   const requests = [];
   const element = id => {
     if (!nodes.has(id)) nodes.set(id, { hidden: true, addEventListener() {} });
     return nodes.get(id);
   };
-  const namesFixture = authorNames.replace(/const names = \{[\s\S]*?\};/, "const names = { editor: '测试姓名' };");
-  vm.runInNewContext(namesFixture + '\n' + source, {
+  vm.runInNewContext(namesSource + '\n' + source, {
     document: { getElementById: element },
     window: { addEventListener() {} },
-    location: { search: '?id=4', protocol: 'https:' },
+    location: { search: `?id=${id}`, protocol: 'https:' },
     URL, URLSearchParams, Blob,
     fetch: async path => {
       requests.push(path);
       return { ok: true, json: async () => path === 'data/shares.json' ? {
-        version: 1, repository: 'owner/project', shares: [{
-          id: 4, title: 'Title', description: 'Description', fileType, replacementId,
+        version: 1, repository, shares: [{
+          id, title: 'Title', description: 'Description', fileType, replacementId,
           author: 'editor', category: '调研', createdAt: '2026-11-18T11:00:00Z',
           externalUrl: 'https://example.com/document',
         }],
@@ -33,6 +32,8 @@ async function openReader(fileType, replacementId) {
   await new Promise(resolve => setImmediate(resolve));
   return { element, requests };
 }
+
+const namesFixture = authorNames.replace(/const names = \{[\s\S]*?\};/, "const names = { editor: '测试姓名' };");
 
 test('attachment reader opens the active revision and targets the original share when replacing it', async () => {
   const html = await openReader('html', 7);
@@ -53,4 +54,11 @@ test('attachment reader opens the active revision and targets the original share
   assert.equal(original.element('document').src, 'shared/4/document.pdf');
   const link = await openReader('link');
   assert.equal(link.element('replace-attachment').hidden, true);
+});
+
+test('share credit applies only to the configured repository and Issue number', async () => {
+  const share = await openReader('link', undefined, { id: 2, repository: 'Yank000/hybrid_attention', namesSource: authorNames });
+  assert.match(share.element('share-meta').textContent, /廖文强/);
+  const fork = await openReader('link', undefined, { id: 2 });
+  assert.match(fork.element('share-meta').textContent, /测试姓名/);
 });

@@ -26,7 +26,7 @@ const attachment = { id: 11, fileType: 'html', title: '共享工具附件', desc
   category: '工具', author: 'bob', createdAt: '2026-10-27T08:30:00Z', updatedAt: '2026-11-06T00:00:00Z' };
 const tick = () => new Promise(done => setImmediate(done));
 
-async function boot(shares = [link, attachment], protocol = 'https:') {
+async function boot(shares = [link, attachment], protocol = 'https:', namesSource = namesFixture) {
   const nodes = new Map(['knowledge-pages', 'search', 'filters', 'pages', 'share-status', 'share-refresh',
     'share-submit', 'count', 'empty'].map(id => [id, new Node()]));
   nodes.get('knowledge-pages').textContent = JSON.stringify(builtIn);
@@ -34,8 +34,7 @@ async function boot(shares = [link, attachment], protocol = 'https:') {
   let current = shares;
   let failed = false;
   let requests = 0;
-  const namesFixture = authorNames.replace(/const names = \{[\s\S]*?\};/, "const names = { ALICE: '测试姓名' };");
-  vm.runInNewContext(namesFixture + '\n' + source, {
+  vm.runInNewContext(namesSource + '\n' + source, {
     document: { getElementById: id => nodes.get(id), createElement: tag => new Node(tag), querySelector: () => ({ content: 'Yank000/hybrid_attention' }) },
     location: { protocol }, URL,
     fetch: async () => { requests++; if (failed) throw new Error('outage'); return { ok: true, json: async () => ({ version: 1, shares: current }) }; },
@@ -50,6 +49,8 @@ async function boot(shares = [link, attachment], protocol = 'https:') {
     refresh: async () => { await nodes.get('share-refresh').events.click(); await tick(); },
   };
 }
+
+const namesFixture = authorNames.replace(/const names = \{[\s\S]*?\};/, "const names = { ALICE: '测试姓名' };");
 
 test('preserves the five built-in documents and has no separate sharing section', () => {
   assert.equal(builtIn.length, 5);
@@ -110,6 +111,18 @@ test('a single category filter, search, count and empty state apply to every doc
   app.search(''); app.filter('全部');
   assert.equal(app.cards().length, 7);
   assert.equal(app.get('empty').hidden, true);
+});
+
+test('vLLM SWA cache shows and is searchable by its credited author', async () => {
+  const share = { ...link, id: 2, title: 'vLLM SWA cache', author: 'Yank000' };
+  const otherShare = { ...attachment, author: share.author };
+  const app = await boot([share, otherShare], 'https:', authorNames);
+  assert.equal(app.cards()[0].children[1].children[1].textContent, '廖文强');
+  assert.equal(app.cards().find(card => card.href === 'share.html?id=11').children[1].children[1].textContent, '严科');
+  for (const query of ['廖文强', 'hoyoueee']) {
+    app.search(query);
+    assert.deepEqual(app.cards().map(card => card.href), [share.externalUrl]);
+  }
 });
 
 test('unsafe external links are excluded and untrusted titles remain literal text', async () => {

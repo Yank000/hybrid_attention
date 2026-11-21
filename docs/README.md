@@ -26,6 +26,8 @@ JSON 不能含注释或末尾逗号。页面使用相对路径，文件名改变
 
 在 [author-names.js](author-names.js) 的 `names` 表中按 `'GitHub账号': '真实姓名'` 格式填写。本地文档使用 `Yank000`，Workflow 分享使用投稿账号。首页和分享阅读页共用这份表，账号忽略大小写，未填写姓名时显示账号。
 
+代为投稿时，在同一文件的 `creditedAuthors` 表中添加 `['小写的所有者/仓库#Issue编号', '作者的GitHub账号']`。首页和分享阅读页会用该账号显示姓名。原投稿账号、发布时间和附件替换权限仍由 GitHub 投稿记录决定。
+
 ## 内嵌图片
 
 `hybrid_VRAM_management.html` 的前缀匹配 JPEG 已转成 `data:image/jpeg;base64,...`，完整图片随 HTML 保存，不再需要目录中的独立 JPEG。

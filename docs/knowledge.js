@@ -60,7 +60,7 @@
       time.title = page.id ? '投稿时间' : '文档创建时间';
     }
     const meta = element('div', 'card-meta');
-    meta.append(time, element('span', '', authorName(page.author)));
+    meta.append(time, element('span', '', authorName(creditedLogin(page, repository))));
     node.append(content, meta);
     const row = element('li', '');
     row.append(node);
@@ -72,8 +72,11 @@
     const activeCategories = categories.filter(category => category !== '其他' || pages.some(page => page.category === category));
     if (selected && !activeCategories.includes(selected)) selected = null;
     const query = search.value.trim().toLocaleLowerCase();
-    const visible = pages.filter(page => (!selected || page.category === selected) &&
-      [page.title, page.description, page.category, page.author, authorName(page.author)].join(' ').toLocaleLowerCase().includes(query));
+    const visible = pages.filter(page => {
+      if (selected && page.category !== selected) return false;
+      const login = creditedLogin(page, repository);
+      return [page.title, page.description, page.category, login, authorName(login)].join(' ').toLocaleLowerCase().includes(query);
+    });
     container.replaceChildren(...visible.map(card));
     // Reconcile controls without replacing a focused button during typing.
     const names = ['全部', ...activeCategories];
